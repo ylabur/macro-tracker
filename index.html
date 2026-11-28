@@ -19,8 +19,8 @@
   --danger: #ef5350; --border: #333; --radius: 10px;
   --protein: #4fc3f7; --fat: #ffb74d; --carbs: #81c784; --fiber: #ce93d8; --cal: #fff;
 }
-html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
-body { display: flex; flex-direction: column; overflow: hidden; }
+html { height: 100%; height: -webkit-fill-available; background: var(--bg); }
+body { height: 100%; min-height: 100dvh; min-height: -webkit-fill-available; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; display: flex; flex-direction: column; overflow: hidden; }
 a { color: var(--accent); }
 input, select, button, textarea { font: inherit; color: var(--text); border: 1px solid var(--border); background: var(--surface2); border-radius: var(--radius); padding: 10px 12px; outline: none; }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
@@ -78,9 +78,6 @@ button.success { background: var(--accent2); color: #000; }
 .date-nav button { background: var(--surface2); color: var(--text); border: 1px solid var(--border); padding: 6px 12px; }
 .date-nav .date-label { font-weight: 600; font-size: 15px; min-width: 140px; text-align: center; }
 
-.weight-entry { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
-.weight-entry:last-child { border-bottom: none; }
-
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.7); z-index: 200; display: flex; align-items: flex-end; justify-content: center; }
 .modal { background: var(--surface); border-radius: 16px 16px 0 0; padding: 20px; width: 100%; max-width: 500px; max-height: 85vh; overflow-y: auto; }
 .modal h2 { font-size: 17px; margin-bottom: 16px; }
@@ -94,9 +91,6 @@ button.success { background: var(--accent2); color: #000; }
 
 #scanner-container { width: 100%; max-width: 400px; margin: 0 auto; border-radius: var(--radius); overflow: hidden; }
 #scanner-container video { width: 100%; }
-
-.chart-container { width: 100%; height: 200px; position: relative; }
-canvas { width: 100% !important; height: 100% !important; }
 
 .timestamp { font-size: 11px; color: var(--text2); }
 
@@ -170,28 +164,6 @@ canvas { width: 100% !important; height: 100% !important; }
   </div>
 </div>
 
-<!-- ════════════ WEIGHT TAB ════════════ -->
-<div id="tab-weight" class="tab-panel tab-content">
-  <div class="card">
-    <h3 style="margin-bottom:12px;">Log Weight</h3>
-    <div class="form-row">
-      <div class="form-group"><label>Date</label><input type="date" id="weight-date"></div>
-      <div class="form-group"><label>Weight (lbs)</label><input type="number" id="weight-value" step="0.1" placeholder="e.g. 175.5"></div>
-    </div>
-    <button onclick="logWeight()" style="width:100%;margin-top:4px;">Log Weight</button>
-  </div>
-  <div class="card">
-    <h3 style="margin-bottom:12px;">Weight History</h3>
-    <div class="chart-container"><canvas id="weight-chart"></canvas></div>
-  </div>
-  <div class="card">
-    <div id="weight-log-list"></div>
-    <div id="weight-log-empty" class="empty-state" style="display:none;padding:20px;">
-      <p>No weight entries yet.</p>
-    </div>
-  </div>
-</div>
-
 <!-- ════════════ SYNC TAB ════════════ -->
 <div id="tab-sync" class="tab-panel tab-content">
   <div class="card">
@@ -204,7 +176,7 @@ canvas { width: 100% !important; height: 100% !important; }
   </div>
   <div class="card">
     <h3 style="margin-bottom:8px;">Setup</h3>
-    <p style="font-size:13px;color:var(--text2);margin-bottom:8px;">You need two iOS Shortcuts for syncing. Tap below to see setup instructions.</p>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:8px;">You need one iOS Shortcut ("Log Macros") for syncing. Tap below to see setup instructions.</p>
     <button onclick="showSetupInstructions()" class="secondary" style="width:100%;">📋 Shortcut Setup Guide</button>
   </div>
 </div>
@@ -236,10 +208,6 @@ canvas { width: 100% !important; height: 100% !important; }
   <button onclick="switchTab('foods',this)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3"/></svg>
     Foods
-  </button>
-  <button onclick="switchTab('weight',this)">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12l9-9 9 9"/></svg>
-    Weight
   </button>
   <button onclick="switchTab('sync',this)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg>
@@ -378,7 +346,6 @@ function switchTab(name, btn) {
   btn.classList.add('active');
   if (name === 'today') renderFoodLog();
   if (name === 'foods') renderFoodDatabase();
-  if (name === 'weight') renderWeightTab();
   if (name === 'sync') renderSyncTab();
 }
 
@@ -460,7 +427,7 @@ async function editLogEntry(id) {
   showModal(`
     <h2>Edit Entry</h2>
     <div class="form-group"><label>Food</label><input id="edit-name" value="${esc(entry.foodName)}" readonly style="opacity:.6"></div>
-    <div class="form-group"><label>Grams</label><input type="number" id="edit-grams" value="${entry.grams}" step="0.1"></div>
+    <div class="form-group"><label>Grams</label><input type="number" inputmode="decimal" id="edit-grams" value="${entry.grams}" step="0.1"></div>
     <div class="modal-actions">
       <button class="secondary" onclick="closeModal()">Cancel</button>
       <button onclick="saveEditLogEntry('${id}')">Save</button>
@@ -531,7 +498,7 @@ async function selectFoodForLog(foodId) {
   showModal(`
     <h2>Log: ${esc(food.name)}</h2>
     <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Per 100g: ${food.caloriesPer100} cal · P${food.proteinPer100} F${food.fatPer100} C${food.carbsPer100} Fb${food.fiberPer100}</p>
-    <div class="form-group"><label>Grams</label><input type="number" id="log-grams" step="0.1" placeholder="e.g. 150" autofocus></div>
+    <div class="form-group"><label>Grams</label><input type="number" inputmode="decimal" id="log-grams" step="0.1" placeholder="e.g. 150" autofocus></div>
     <div class="modal-actions">
       <button class="secondary" onclick="closeModal()">Cancel</button>
       <button onclick="confirmLogFood('${foodId}')">Log It</button>
@@ -608,18 +575,18 @@ function showAddFoodModal(barcode) {
   showModal(`
     <h2>${barcode ? 'New Food (Scanned)' : 'New Food'}</h2>
     <div class="form-group"><label>Name</label><input id="nf-name" placeholder="e.g. Chicken Breast"></div>
-    <div class="form-group"><label>Barcode (optional)</label><input id="nf-barcode" value="${barcode || ''}" placeholder="e.g. 012345678905"></div>
+    <div class="form-group"><label>Barcode (optional)</label><input type="text" inputmode="numeric" id="nf-barcode" value="${barcode || ''}" placeholder="e.g. 012345678905"></div>
     <p class="section-title">Macros per 100g</p>
     <div class="form-row">
-      <div class="form-group"><label>Calories</label><input type="number" id="nf-cal" step="0.1" placeholder="0"></div>
-      <div class="form-group"><label>Protein (g)</label><input type="number" id="nf-pro" step="0.1" placeholder="0"></div>
+      <div class="form-group"><label>Calories</label><input type="number" inputmode="decimal" id="nf-cal" step="0.1" placeholder="0"></div>
+      <div class="form-group"><label>Protein (g)</label><input type="number" inputmode="decimal" id="nf-pro" step="0.1" placeholder="0"></div>
     </div>
     <div class="form-row">
-      <div class="form-group"><label>Fat (g)</label><input type="number" id="nf-fat" step="0.1" placeholder="0"></div>
-      <div class="form-group"><label>Carbs (g)</label><input type="number" id="nf-carb" step="0.1" placeholder="0"></div>
+      <div class="form-group"><label>Fat (g)</label><input type="number" inputmode="decimal" id="nf-fat" step="0.1" placeholder="0"></div>
+      <div class="form-group"><label>Carbs (g)</label><input type="number" inputmode="decimal" id="nf-carb" step="0.1" placeholder="0"></div>
     </div>
     <div class="form-row">
-      <div class="form-group"><label>Fiber (g)</label><input type="number" id="nf-fib" step="0.1" placeholder="0"></div>
+      <div class="form-group"><label>Fiber (g)</label><input type="number" inputmode="decimal" id="nf-fib" step="0.1" placeholder="0"></div>
       <div class="form-group"></div>
     </div>
     <div class="modal-actions">
@@ -659,18 +626,18 @@ async function editFood(id) {
   showModal(`
     <h2>Edit Food</h2>
     <div class="form-group"><label>Name</label><input id="ef-name" value="${esc(f.name)}"></div>
-    <div class="form-group"><label>Barcode</label><input id="ef-barcode" value="${esc(f.barcode || '')}"></div>
+    <div class="form-group"><label>Barcode</label><input type="text" inputmode="numeric" id="ef-barcode" value="${esc(f.barcode || '')}"></div>
     <p class="section-title">Macros per 100g</p>
     <div class="form-row">
-      <div class="form-group"><label>Calories</label><input type="number" id="ef-cal" step="0.1" value="${f.caloriesPer100}"></div>
-      <div class="form-group"><label>Protein (g)</label><input type="number" id="ef-pro" step="0.1" value="${f.proteinPer100}"></div>
+      <div class="form-group"><label>Calories</label><input type="number" inputmode="decimal" id="ef-cal" step="0.1" value="${f.caloriesPer100}"></div>
+      <div class="form-group"><label>Protein (g)</label><input type="number" inputmode="decimal" id="ef-pro" step="0.1" value="${f.proteinPer100}"></div>
     </div>
     <div class="form-row">
-      <div class="form-group"><label>Fat (g)</label><input type="number" id="ef-fat" step="0.1" value="${f.fatPer100}"></div>
-      <div class="form-group"><label>Carbs (g)</label><input type="number" id="ef-carb" step="0.1" value="${f.carbsPer100}"></div>
+      <div class="form-group"><label>Fat (g)</label><input type="number" inputmode="decimal" id="ef-fat" step="0.1" value="${f.fatPer100}"></div>
+      <div class="form-group"><label>Carbs (g)</label><input type="number" inputmode="decimal" id="ef-carb" step="0.1" value="${f.carbsPer100}"></div>
     </div>
     <div class="form-row">
-      <div class="form-group"><label>Fiber (g)</label><input type="number" id="ef-fib" step="0.1" value="${f.fiberPer100}"></div>
+      <div class="form-group"><label>Fiber (g)</label><input type="number" inputmode="decimal" id="ef-fib" step="0.1" value="${f.fiberPer100}"></div>
       <div class="form-group"></div>
     </div>
     <div class="modal-actions">
@@ -777,118 +744,9 @@ function stopScanner() {
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// WEIGHT
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-async function renderWeightTab() {
-  document.getElementById('weight-date').value = todayStr();
-  const entries = await dbGetAll('weight');
-  entries.sort((a,b) => a.date.localeCompare(b.date));
-
-  const list = document.getElementById('weight-log-list');
-  const empty = document.getElementById('weight-log-empty');
-
-  if (entries.length === 0) {
-    list.innerHTML = '';
-    empty.style.display = 'block';
-  } else {
-    empty.style.display = 'none';
-    list.innerHTML = entries.slice().reverse().map(e => `<div class="weight-entry">
-      <span>${formatDate(e.date)}</span>
-      <span style="font-weight:600">${e.weight} lbs</span>
-      <button class="small danger" onclick="deleteWeight('${e.date}')">✕</button>
-    </div>`).join('');
-  }
-
-  renderWeightChart(entries);
-}
-
-async function logWeight() {
-  const date = document.getElementById('weight-date').value;
-  const weight = parseFloat(document.getElementById('weight-value').value);
-  if (!date || isNaN(weight)) { toast('Enter a valid date and weight'); return; }
-
-  await dbPut('weight', { date, weight });
-  document.getElementById('weight-value').value = '';
-  renderWeightTab();
-  toast('Weight logged!');
-}
-
-async function deleteWeight(date) {
-  await dbDelete('weight', date);
-  renderWeightTab();
-  toast('Weight entry deleted');
-}
-
-function renderWeightChart(entries) {
-  const canvas = document.getElementById('weight-chart');
-  const ctx = canvas.getContext('2d');
-  const rect = canvas.parentElement.getBoundingClientRect();
-  canvas.width = rect.width * 2;
-  canvas.height = rect.height * 2;
-  ctx.scale(2, 2);
-  const W = rect.width, H = rect.height;
-
-  ctx.clearRect(0, 0, W, H);
-
-  if (entries.length < 2) {
-    ctx.fillStyle = '#666';
-    ctx.font = '13px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('Log at least 2 weights to see a chart', W/2, H/2);
-    return;
-  }
-
-  const weights = entries.map(e => e.weight);
-  const minW = Math.min(...weights) - 2;
-  const maxW = Math.max(...weights) + 2;
-  const pad = { top: 20, right: 16, bottom: 30, left: 44 };
-  const chartW = W - pad.left - pad.right;
-  const chartH = H - pad.top - pad.bottom;
-
-  ctx.strokeStyle = '#333';
-  ctx.lineWidth = 0.5;
-  const steps = 4;
-  for (let i = 0; i <= steps; i++) {
-    const y = pad.top + (chartH / steps) * i;
-    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
-    const val = maxW - ((maxW - minW) / steps) * i;
-    ctx.fillStyle = '#666'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
-    ctx.fillText(val.toFixed(1), pad.left - 6, y + 4);
-  }
-
-  ctx.fillStyle = '#666'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
-  const labelInterval = Math.max(1, Math.floor(entries.length / 5));
-  entries.forEach((e, i) => {
-    if (i % labelInterval === 0 || i === entries.length - 1) {
-      const x = pad.left + (i / (entries.length - 1)) * chartW;
-      ctx.fillText(e.date.slice(5), x, H - 8);
-    }
-  });
-
-  ctx.strokeStyle = '#4fc3f7';
-  ctx.lineWidth = 2;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  entries.forEach((e, i) => {
-    const x = pad.left + (i / (entries.length - 1)) * chartW;
-    const y = pad.top + (1 - (e.weight - minW) / (maxW - minW)) * chartH;
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-
-  entries.forEach((e, i) => {
-    const x = pad.left + (i / (entries.length - 1)) * chartW;
-    const y = pad.top + (1 - (e.weight - minW) / (maxW - minW)) * chartH;
-    ctx.fillStyle = '#4fc3f7';
-    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
-  });
-}
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // APPLE HEALTH SYNC (via iOS Shortcuts)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 const SHORTCUT_NAME_MACROS = 'Log Macros';
-const SHORTCUT_NAME_WEIGHT = 'Log Weight';
 
 async function getDaysWithData() {
   const logs = await dbGetAll('log');
@@ -911,22 +769,13 @@ async function renderSyncTab() {
   const syncMap = {};
   syncStates.forEach(s => { syncMap[s.date] = s; });
 
-  const weights = await dbGetAll('weight');
-  const weightMap = {};
-  weights.forEach(w => { weightMap[w.date] = w; });
-
   const today = todayStr();
-  // Show past days with food data, plus any days (including today) with weight data
-  const allDates = new Set([
-    ...Object.keys(days).filter(d => d < today),
-    ...Object.keys(weightMap).filter(d => d <= today)
-  ]);
-  const sortedDays = Array.from(allDates).sort().reverse();
+  const pastDays = Object.keys(days).filter(d => d < today).sort().reverse();
 
   const list = document.getElementById('sync-list');
   const empty = document.getElementById('sync-empty');
 
-  if (sortedDays.length === 0) {
+  if (pastDays.length === 0) {
     list.innerHTML = '';
     empty.style.display = 'block';
     return;
@@ -934,38 +783,30 @@ async function renderSyncTab() {
 
   empty.style.display = 'none';
 
-  list.innerHTML = sortedDays.map(date => {
-    const d = date < today ? days[date] : null;
+  list.innerHTML = pastDays.map(date => {
+    const d = days[date];
     const synced = syncMap[date];
-    const hasWeight = weightMap[date];
     const macrosSynced = synced && synced.macrosSynced;
-    const weightSynced = synced && synced.weightSynced;
 
     return `<div class="sync-day">
       <div class="sync-info">
         <div class="sync-date">${formatDate(date)}</div>
         <div class="sync-macros">
-          ${d ? `${Math.round(d.cal)} cal · P${Math.round(d.protein)} F${Math.round(d.fat)} C${Math.round(d.carbs)} Fb${Math.round(d.fiber)} (${d.count} item${d.count !== 1 ? 's' : ''})` : ''}
-          ${d && hasWeight ? ' · ' : ''}
-          ${hasWeight ? `⚖️ ${hasWeight.weight} lbs` : ''}
+          ${Math.round(d.cal)} cal · P${Math.round(d.protein)} F${Math.round(d.fat)} C${Math.round(d.carbs)} Fb${Math.round(d.fiber)} (${d.count} item${d.count !== 1 ? 's' : ''})
         </div>
       </div>
-      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
-        ${d ? (macrosSynced
-          ? '<span class="sync-badge done">✓ Macros</span>'
-          : `<button class="small" onclick="syncDay('${date}')">Sync Macros</button>`) : ''}
-        ${hasWeight ? (weightSynced
-          ? '<span class="sync-badge done">✓ Weight</span>'
-          : `<button class="small secondary" onclick="syncWeightDay('${date}')">Sync Weight</button>`) : ''}
+      <div style="display:flex;gap:6px;align-items:center;">
+        ${macrosSynced
+          ? '<span class="sync-badge done">✓ Synced</span>'
+          : `<button class="small" onclick="syncDay('${date}')">Sync</button>`}
       </div>
     </div>`;
   }).join('');
 
-  // Show "Sync All" button if there are multiple unsynced macro days
-  const unsyncedDays = sortedDays.filter(d => d < today && days[d] && (!syncMap[d] || !syncMap[d].macrosSynced));
+  const unsyncedDays = pastDays.filter(d => !syncMap[d] || !syncMap[d].macrosSynced);
   if (unsyncedDays.length > 1) {
     list.innerHTML = `<div style="margin-bottom:12px;">
-      <button onclick="syncAllDays()" style="width:100%;">⬆️ Sync All Unsynced Macro Days (${unsyncedDays.length})</button>
+      <button onclick="syncAllDays()" style="width:100%;">⬆️ Sync All Unsynced Days (${unsyncedDays.length})</button>
     </div>` + list.innerHTML;
   }
 }
@@ -986,7 +827,7 @@ async function syncDay(date) {
 
   const shortcutUrl = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME_MACROS)}&input=text&text=${encodeURIComponent(macroData)}`;
 
-  const existing = await dbGet('syncState', date) || { date, weightSynced: false };
+  const existing = await dbGet('syncState', date) || { date };
   existing.macrosSynced = true;
   existing.macrosSyncedAt = new Date().toISOString();
   existing.syncedData = d;
@@ -995,26 +836,6 @@ async function syncDay(date) {
   window.location.href = shortcutUrl;
   setTimeout(() => renderSyncTab(), 1500);
   toast('Syncing macros to Apple Health…');
-}
-
-async function syncWeightDay(date) {
-  const weightEntry = await dbGet('weight', date);
-  if (!weightEntry) { toast('No weight entry for this day'); return; }
-
-  const weightData = JSON.stringify({
-    date: date,
-    weight: weightEntry.weight,
-  });
-  const weightUrl = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME_WEIGHT)}&input=text&text=${encodeURIComponent(weightData)}`;
-
-  const existing = await dbGet('syncState', date) || { date, macrosSynced: false };
-  existing.weightSynced = true;
-  existing.weightSyncedAt = new Date().toISOString();
-  await dbPut('syncState', existing);
-
-  window.location.href = weightUrl;
-  setTimeout(() => renderSyncTab(), 1500);
-  toast('Syncing weight to Apple Health…');
 }
 
 async function syncAllDays() {
@@ -1045,7 +866,7 @@ async function syncAllDays() {
   const shortcutUrl = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME_MACROS)}&input=text&text=${encodeURIComponent(JSON.stringify(allData))}`;
 
   for (const date of unsyncedDays) {
-    const existing = await dbGet('syncState', date) || { date, weightSynced: false };
+    const existing = await dbGet('syncState', date) || { date };
     existing.macrosSynced = true;
     existing.macrosSyncedAt = new Date().toISOString();
     existing.syncedData = days[date];
@@ -1060,10 +881,10 @@ async function syncAllDays() {
 function showSetupInstructions() {
   showModal(`
     <h2>iOS Shortcut Setup</h2>
-    <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Create these two Shortcuts in the iOS Shortcuts app:</p>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Create this Shortcut in the iOS Shortcuts app:</p>
 
     <div class="card" style="margin-bottom:12px;">
-      <h3 style="margin-bottom:8px;">1. "Log Macros" Shortcut</h3>
+      <h3 style="margin-bottom:8px;">"Log Macros" Shortcut</h3>
       <ol style="font-size:13px;color:var(--text2);padding-left:20px;line-height:1.6;">
         <li>Open <b>Shortcuts</b> app → tap <b>+</b></li>
         <li>Name it exactly: <b>Log Macros</b></li>
@@ -1083,20 +904,6 @@ function showSetupInstructions() {
       </ol>
     </div>
 
-    <div class="card" style="margin-bottom:12px;">
-      <h3 style="margin-bottom:8px;">2. "Log Weight" Shortcut</h3>
-      <ol style="font-size:13px;color:var(--text2);padding-left:20px;line-height:1.6;">
-        <li>Open <b>Shortcuts</b> app → tap <b>+</b></li>
-        <li>Name it exactly: <b>Log Weight</b></li>
-        <li>Add: <b>Get Dictionary from Input</b></li>
-        <li>Get "weight" and "date" values</li>
-        <li>Add <b>Log Health Sample</b>:
-          <ul><li>Type: <b>Body Mass</b>, value in lbs</li></ul>
-        </li>
-        <li>Set the <b>Date</b> to the "date" value</li>
-      </ol>
-    </div>
-
     <div style="font-size:12px;color:var(--text2);padding:8px;background:var(--surface2);border-radius:8px;">
       <b>💡 Tip:</b> The app sends JSON like:<br>
       <code style="font-size:11px;">{"date":"2024-11-27","calories":2100,"protein":150,"fat":70,"carbs":200,"fiber":25}</code>
@@ -1113,11 +920,10 @@ function showSetupInstructions() {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 async function exportData() {
   const data = {
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     foods: await dbGetAll('foods'),
     log: await dbGetAll('log'),
-    weight: await dbGetAll('weight'),
     syncState: await dbGetAll('syncState'),
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -1138,7 +944,7 @@ async function importData(event) {
     const text = await file.text();
     const data = JSON.parse(text);
 
-    if (!data.foods || !data.log || !data.weight) {
+    if (!data.foods || !data.log) {
       toast('Invalid backup file');
       return;
     }
@@ -1148,13 +954,11 @@ async function importData(event) {
     if (!merge) {
       await dbClearStore('foods');
       await dbClearStore('log');
-      await dbClearStore('weight');
       await dbClearStore('syncState');
     }
 
     for (const f of data.foods) await dbPut('foods', f);
     for (const l of data.log) await dbPut('log', l);
-    for (const w of data.weight) await dbPut('weight', w);
     if (data.syncState) {
       for (const s of data.syncState) await dbPut('syncState', s);
     }
@@ -1175,7 +979,6 @@ async function clearAllData() {
 
   await dbClearStore('foods');
   await dbClearStore('log');
-  await dbClearStore('weight');
   await dbClearStore('syncState');
 
   renderFoodLog();
