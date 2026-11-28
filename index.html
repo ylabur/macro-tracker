@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Macros">
+<meta name="theme-color" content="#121212">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Macro Tracker</title>
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #121212; --surface: #1e1e1e; --surface2: #2a2a2a; --surface3: #333;
+  --text: #e0e0e0; --text2: #aaa; --accent: #4fc3f7; --accent2: #81c784;
+  --danger: #ef5350; --border: #333; --radius: 10px;
+  --protein: #4fc3f7; --fat: #ffb74d; --carbs: #81c784; --fiber: #ce93d8; --cal: #fff;
+}
+html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+a { color: var(--accent); }
+input, select, button, textarea { font: inherit; color: var(--text); border: 1px solid var(--border); background: var(--surface2); border-radius: var(--radius); padding: 10px 12px; outline: none; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+button { cursor: pointer; background: var(--accent); color: #000; border: none; font-weight: 600; padding: 10px 18px; }
+button:active { opacity: .8; }
+button.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+button.danger { background: var(--danger); color: #fff; }
+button.small { padding: 6px 12px; font-size: 13px; }
+button.success { background: var(--accent2); color: #000; }
+
+/* ── Layout ── */
+.app-header { background: var(--surface); padding: calc(14px + env(safe-area-inset-top)) 16px 14px; text-align: center; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.app-header h1 { font-size: 18px; font-weight: 700; }
+.tab-content { flex: 1; overflow-y: auto; padding: 16px; padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+.tab-nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); z-index: 100; }
+.tab-nav button { flex: 1; background: transparent; color: var(--text2); border: none; border-radius: 0; padding: 10px 0 8px; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tab-nav button.active { color: var(--accent); }
+.tab-nav button svg { width: 22px; height: 22px; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ── Cards & Components ── */
+.card { background: var(--surface); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; border: 1px solid var(--border); }
+.macro-row { display: flex; gap: 8px; justify-content: space-between; text-align: center; flex-wrap: wrap; }
+.macro-pill { flex: 1; min-width: 55px; padding: 8px 4px; border-radius: 8px; background: var(--surface2); }
+.macro-pill .val { font-size: 20px; font-weight: 700; }
+.macro-pill .lbl { font-size: 10px; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; }
+.macro-pill.protein .val { color: var(--protein); }
+.macro-pill.fat .val { color: var(--fat); }
+.macro-pill.carbs .val { color: var(--carbs); }
+.macro-pill.fiber .val { color: var(--fiber); }
+.macro-pill.cal .val { color: var(--cal); }
+
+.food-entry { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.food-entry:last-child { border-bottom: none; }
+.food-entry .info { flex: 1; }
+.food-entry .name { font-weight: 600; font-size: 14px; }
+.food-entry .meta { font-size: 12px; color: var(--text2); margin-top: 2px; }
+.food-entry .actions { display: flex; gap: 6px; }
+
+.form-group { margin-bottom: 12px; }
+.form-group label { display: block; font-size: 13px; color: var(--text2); margin-bottom: 4px; }
+.form-group input, .form-group select { width: 100%; }
+.form-row { display: flex; gap: 8px; }
+.form-row .form-group { flex: 1; }
+
+.search-box { position: relative; margin-bottom: 12px; }
+.search-box input { width: 100%; padding-left: 36px; }
+.search-box svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text2); }
+
+.empty-state { text-align: center; padding: 40px 20px; color: var(--text2); }
+.empty-state svg { width: 48px; height: 48px; margin-bottom: 12px; opacity: .4; }
+
+.date-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 16px; }
+.date-nav button { background: var(--surface2); color: var(--text); border: 1px solid var(--border); padding: 6px 12px; }
+.date-nav .date-label { font-weight: 600; font-size: 15px; min-width: 140px; text-align: center; }
+
+.weight-entry { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.weight-entry:last-child { border-bottom: none; }
+
+.modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.7); z-index: 200; display: flex; align-items: flex-end; justify-content: center; }
+.modal { background: var(--surface); border-radius: 16px 16px 0 0; padding: 20px; width: 100%; max-width: 500px; max-height: 85vh; overflow-y: auto; }
+.modal h2 { font-size: 17px; margin-bottom: 16px; }
+.modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+.modal-actions button { flex: 1; }
+
+.chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chip { background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.chip:active { background: var(--surface3); }
+.chip .chip-macros { font-size: 11px; color: var(--text2); }
+
+#scanner-container { width: 100%; max-width: 400px; margin: 0 auto; border-radius: var(--radius); overflow: hidden; }
+#scanner-container video { width: 100%; }
+
+.chart-container { width: 100%; height: 200px; position: relative; }
+canvas { width: 100% !important; height: 100% !important; }
+
+.timestamp { font-size: 11px; color: var(--text2); }
+
+.section-title { font-size: 13px; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; margin-top: 16px; }
+.section-title:first-child { margin-top: 0; }
+
+/* Sync */
+.sync-card { border-color: var(--accent); }
+.sync-card.synced { border-color: var(--accent2); opacity: .7; }
+.sync-day { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.sync-day:last-child { border-bottom: none; }
+.sync-day .sync-info { flex: 1; }
+.sync-day .sync-date { font-weight: 600; font-size: 14px; }
+.sync-day .sync-macros { font-size: 12px; color: var(--text2); margin-top: 2px; }
+.sync-badge { font-size: 11px; padding: 3px 8px; border-radius: 10px; font-weight: 600; }
+.sync-badge.pending { background: var(--accent); color: #000; }
+.sync-badge.done { background: var(--accent2); color: #000; }
+
+/* Toast */
+.toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #000; padding: 10px 20px; border-radius: 8px; font-weight: 600; font-size: 14px; z-index: 300; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90%; text-align: center; }
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="app-header"><h1>🥩 Macro Tracker</h1></div>
+
+<!-- ════════════ TODAY TAB ════════════ -->
+<div id="tab-today" class="tab-panel tab-content active">
+  <div class="date-nav">
+    <button onclick="changeDate(-1)">◀</button>
+    <span class="date-label" id="current-date"></span>
+    <button onclick="changeDate(1)">▶</button>
+  </div>
+
+  <div class="card">
+    <div class="macro-row" id="daily-totals">
+      <div class="macro-pill cal"><div class="val" id="tot-cal">0</div><div class="lbl">Calories</div></div>
+      <div class="macro-pill protein"><div class="val" id="tot-pro">0</div><div class="lbl">Protein</div></div>
+      <div class="macro-pill fat"><div class="val" id="tot-fat">0</div><div class="lbl">Fat</div></div>
+      <div class="macro-pill carbs"><div class="val" id="tot-carb">0</div><div class="lbl">Carbs</div></div>
+      <div class="macro-pill fiber"><div class="val" id="tot-fib">0</div><div class="lbl">Fiber</div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:8px;margin-bottom:12px;">
+    <button onclick="showQuickAdd()" style="flex:1;">+ Add Food</button>
+    <button onclick="startScanForLog()" class="secondary" style="flex:0 0 auto;padding:10px 14px;">📷</button>
+  </div>
+
+  <div id="food-log-list"></div>
+  <div id="food-log-empty" class="empty-state" style="display:none;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+    <p>No food logged yet today.<br>Tap "+ Add Food" to start tracking.</p>
+  </div>
+</div>
+
+<!-- ════════════ FOODS TAB ════════════ -->
+<div id="tab-foods" class="tab-panel tab-content">
+  <div class="search-box">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+    <input type="text" id="food-search" placeholder="Search foods…" oninput="renderFoodDatabase()">
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:16px;">
+    <button onclick="showAddFoodModal()" style="flex:1;">+ New Food</button>
+    <button onclick="startScanForNew()" class="secondary" style="flex:0 0 auto;padding:10px 14px;">📷 Scan</button>
+  </div>
+  <div id="food-db-list"></div>
+  <div id="food-db-empty" class="empty-state" style="display:none;">
+    <p>No foods in your database yet.<br>Add your first food above.</p>
+  </div>
+</div>
+
+<!-- ════════════ WEIGHT TAB ════════════ -->
+<div id="tab-weight" class="tab-panel tab-content">
+  <div class="card">
+    <h3 style="margin-bottom:12px;">Log Weight</h3>
+    <div class="form-row">
+      <div class="form-group"><label>Date</label><input type="date" id="weight-date"></div>
+      <div class="form-group"><label>Weight (lbs)</label><input type="number" id="weight-value" step="0.1" placeholder="e.g. 175.5"></div>
+    </div>
+    <button onclick="logWeight()" style="width:100%;margin-top:4px;">Log Weight</button>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:12px;">Weight History</h3>
+    <div class="chart-container"><canvas id="weight-chart"></canvas></div>
+  </div>
+  <div class="card">
+    <div id="weight-log-list"></div>
+    <div id="weight-log-empty" class="empty-state" style="display:none;padding:20px;">
+      <p>No weight entries yet.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SYNC TAB ════════════ -->
+<div id="tab-sync" class="tab-panel tab-content">
+  <div class="card">
+    <h3 style="margin-bottom:4px;">Apple Health Sync</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Sync completed days to Apple Health via Shortcuts. Only past days can be synced — today is always in progress.</p>
+    <div id="sync-list"></div>
+    <div id="sync-empty" class="empty-state" style="display:none;padding:20px;">
+      <p>No past days with food data to sync.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:8px;">Setup</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:8px;">You need two iOS Shortcuts for syncing. Tap below to see setup instructions.</p>
+    <button onclick="showSetupInstructions()" class="secondary" style="width:100%;">📋 Shortcut Setup Guide</button>
+  </div>
+</div>
+
+<!-- ════════════ SETTINGS TAB ════════════ -->
+<div id="tab-settings" class="tab-panel tab-content">
+  <div class="card">
+    <h3 style="margin-bottom:12px;">Data Management</h3>
+    <button onclick="exportData()" style="width:100%;margin-bottom:8px;" class="secondary">📤 Export All Data (JSON)</button>
+    <button onclick="document.getElementById('import-file').click()" style="width:100%;" class="secondary">📥 Import Data (JSON)</button>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:12px;">Danger Zone</h3>
+    <button onclick="clearAllData()" class="danger" style="width:100%;">🗑 Clear All Data</button>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:8px;">About</h3>
+    <p style="font-size:13px;color:var(--text2);">Macro Tracker — a simple, offline-first nutrition tracker. All data is stored locally in your browser. Syncs to Apple Health via iOS Shortcuts.</p>
+  </div>
+</div>
+
+<!-- ════════════ TAB NAV ════════════ -->
+<nav class="tab-nav">
+  <button class="active" onclick="switchTab('today',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+    Today
+  </button>
+  <button onclick="switchTab('foods',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3"/></svg>
+    Foods
+  </button>
+  <button onclick="switchTab('weight',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12l9-9 9 9"/></svg>
+    Weight
+  </button>
+  <button onclick="switchTab('sync',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg>
+    Sync
+  </button>
+  <button onclick="switchTab('settings',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.32 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    Settings
+  </button>
+</nav>
+
+<!-- ════════════ MODALS ════════════ -->
+<div id="modal-container"></div>
+<div class="toast" id="toast"></div>
+
+<!-- html5-qrcode for barcode scanning -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<script>
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// DATABASE (IndexedDB)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const DB_NAME = 'MacroTrackerDB';
+const DB_VERSION = 2;
+let db;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('foods')) {
+        const fs = d.createObjectStore('foods', { keyPath: 'id' });
+        fs.createIndex('barcode', 'barcode', { unique: false });
+        fs.createIndex('name', 'name', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('log')) {
+        const ls = d.createObjectStore('log', { keyPath: 'id' });
+        ls.createIndex('date', 'date', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('weight')) {
+        d.createObjectStore('weight', { keyPath: 'date' });
+      }
+      if (!d.objectStoreNames.contains('syncState')) {
+        d.createObjectStore('syncState', { keyPath: 'date' });
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbPut(store, item) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).put(item);
+    tx.oncomplete = () => resolve();
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbDelete(store, key) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbGetAll(store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbGet(store, key) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbGetByIndex(store, indexName, value) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const idx = tx.objectStore(store).index(indexName);
+    const req = idx.getAll(value);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbClearStore(store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// STATE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+let currentDate = todayStr();
+let scanCallback = null;
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function formatDate(str) {
+  const [y,m,d] = str.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const dt = new Date(+y, +m-1, +d);
+  const day = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dt.getDay()];
+  return `${day}, ${months[+m-1]} ${+d}`;
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// TABS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'today') renderFoodLog();
+  if (name === 'foods') renderFoodDatabase();
+  if (name === 'weight') renderWeightTab();
+  if (name === 'sync') renderSyncTab();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// DATE NAV
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function changeDate(delta) {
+  const d = new Date(currentDate + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  currentDate = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  renderFoodLog();
+}
+
+function renderDateNav() {
+  const label = currentDate === todayStr() ? 'Today' : formatDate(currentDate);
+  document.getElementById('current-date').textContent = label;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// FOOD LOG (Today Tab)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+async function renderFoodLog() {
+  renderDateNav();
+  const entries = await dbGetByIndex('log', 'date', currentDate);
+  entries.sort((a,b) => (a.timestamp || 0) - (b.timestamp || 0));
+
+  const totals = { cal: 0, protein: 0, fat: 0, carbs: 0, fiber: 0 };
+  entries.forEach(e => {
+    totals.cal += e.calories || 0;
+    totals.protein += e.protein || 0;
+    totals.fat += e.fat || 0;
+    totals.carbs += e.carbs || 0;
+    totals.fiber += e.fiber || 0;
+  });
+
+  document.getElementById('tot-cal').textContent = Math.round(totals.cal);
+  document.getElementById('tot-pro').textContent = Math.round(totals.protein) + 'g';
+  document.getElementById('tot-fat').textContent = Math.round(totals.fat) + 'g';
+  document.getElementById('tot-carb').textContent = Math.round(totals.carbs) + 'g';
+  document.getElementById('tot-fib').textContent = Math.round(totals.fiber) + 'g';
+
+  const list = document.getElementById('food-log-list');
+  const empty = document.getElementById('food-log-empty');
+
+  if (entries.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+
+  empty.style.display = 'none';
+  list.innerHTML = entries.map(e => {
+    const time = e.timestamp ? new Date(e.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+    return `<div class="food-entry">
+      <div class="info">
+        <div class="name">${esc(e.foodName)}</div>
+        <div class="meta">${e.grams}g · ${Math.round(e.calories)} cal · P${Math.round(e.protein)} F${Math.round(e.fat)} C${Math.round(e.carbs)} Fb${Math.round(e.fiber)}</div>
+        <div class="timestamp">${time}</div>
+      </div>
+      <div class="actions">
+        <button class="small secondary" onclick="editLogEntry('${e.id}')">✏️</button>
+        <button class="small danger" onclick="deleteLogEntry('${e.id}')">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function deleteLogEntry(id) {
+  await dbDelete('log', id);
+  renderFoodLog();
+  toast('Entry deleted');
+}
+
+async function editLogEntry(id) {
+  const entries = await dbGetByIndex('log', 'date', currentDate);
+  const entry = entries.find(e => e.id === id);
+  if (!entry) return;
+
+  showModal(`
+    <h2>Edit Entry</h2>
+    <div class="form-group"><label>Food</label><input id="edit-name" value="${esc(entry.foodName)}" readonly style="opacity:.6"></div>
+    <div class="form-group"><label>Grams</label><input type="number" id="edit-grams" value="${entry.grams}" step="0.1"></div>
+    <div class="modal-actions">
+      <button class="secondary" onclick="closeModal()">Cancel</button>
+      <button onclick="saveEditLogEntry('${id}')">Save</button>
+    </div>
+  `);
+}
+
+async function saveEditLogEntry(id) {
+  const entries = await dbGetByIndex('log', 'date', currentDate);
+  const entry = entries.find(e => e.id === id);
+  if (!entry) return;
+
+  const newGrams = parseFloat(document.getElementById('edit-grams').value) || 0;
+
+  entry.grams = newGrams;
+  entry.calories = (entry.caloriesPer100 || 0) * newGrams / 100;
+  entry.protein = (entry.proteinPer100 || 0) * newGrams / 100;
+  entry.fat = (entry.fatPer100 || 0) * newGrams / 100;
+  entry.carbs = (entry.carbsPer100 || 0) * newGrams / 100;
+  entry.fiber = (entry.fiberPer100 || 0) * newGrams / 100;
+
+  await dbPut('log', entry);
+  closeModal();
+  renderFoodLog();
+  toast('Entry updated');
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// QUICK ADD (Log food from database)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+async function showQuickAdd() {
+  const foods = await dbGetAll('foods');
+  const logs = await dbGetAll('log');
+  const freq = {};
+  logs.forEach(l => { freq[l.foodId] = (freq[l.foodId] || 0) + 1; });
+  foods.sort((a,b) => (freq[b.id] || 0) - (freq[a.id] || 0));
+
+  const foodListHtml = foods.length === 0
+    ? '<p style="color:var(--text2);text-align:center;padding:20px;">No foods yet. Go to the Foods tab to add some!</p>'
+    : `<div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" id="quickadd-search" placeholder="Search foods…" oninput="filterQuickAdd()">
+       </div>
+       <div id="quickadd-list" class="chip-list">
+         ${foods.map(f => `<div class="chip" onclick="selectFoodForLog('${f.id}')" data-name="${esc(f.name.toLowerCase())}">
+           <span>${esc(f.name)}</span>
+           <span class="chip-macros">${Math.round(f.caloriesPer100)} cal/100g</span>
+         </div>`).join('')}
+       </div>`;
+
+  showModal(`<h2>Add Food</h2>${foodListHtml}
+    <div class="modal-actions"><button class="secondary" onclick="closeModal()">Cancel</button></div>`);
+}
+
+function filterQuickAdd() {
+  const q = document.getElementById('quickadd-search').value.toLowerCase();
+  document.querySelectorAll('#quickadd-list .chip').forEach(c => {
+    c.style.display = c.dataset.name.includes(q) ? '' : 'none';
+  });
+}
+
+async function selectFoodForLog(foodId) {
+  const foods = await dbGetAll('foods');
+  const food = foods.find(f => f.id === foodId);
+  if (!food) return;
+
+  closeModal();
+  showModal(`
+    <h2>Log: ${esc(food.name)}</h2>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Per 100g: ${food.caloriesPer100} cal · P${food.proteinPer100} F${food.fatPer100} C${food.carbsPer100} Fb${food.fiberPer100}</p>
+    <div class="form-group"><label>Grams</label><input type="number" id="log-grams" step="0.1" placeholder="e.g. 150" autofocus></div>
+    <div class="modal-actions">
+      <button class="secondary" onclick="closeModal()">Cancel</button>
+      <button onclick="confirmLogFood('${foodId}')">Log It</button>
+    </div>
+  `);
+  setTimeout(() => document.getElementById('log-grams')?.focus(), 100);
+}
+
+async function confirmLogFood(foodId) {
+  const foods = await dbGetAll('foods');
+  const food = foods.find(f => f.id === foodId);
+  if (!food) return;
+
+  const grams = parseFloat(document.getElementById('log-grams').value) || 0;
+  if (grams <= 0) { toast('Enter a valid weight'); return; }
+
+  const entry = {
+    id: uid(),
+    foodId: food.id,
+    foodName: food.name,
+    date: currentDate,
+    timestamp: Date.now(),
+    grams,
+    caloriesPer100: food.caloriesPer100,
+    proteinPer100: food.proteinPer100,
+    fatPer100: food.fatPer100,
+    carbsPer100: food.carbsPer100,
+    fiberPer100: food.fiberPer100,
+    calories: food.caloriesPer100 * grams / 100,
+    protein: food.proteinPer100 * grams / 100,
+    fat: food.fatPer100 * grams / 100,
+    carbs: food.carbsPer100 * grams / 100,
+    fiber: food.fiberPer100 * grams / 100,
+  };
+
+  await dbPut('log', entry);
+  closeModal();
+  renderFoodLog();
+  toast(`${food.name} logged!`);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// FOOD DATABASE (Foods Tab)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+async function renderFoodDatabase() {
+  const foods = await dbGetAll('foods');
+  const query = (document.getElementById('food-search')?.value || '').toLowerCase();
+  const filtered = query ? foods.filter(f => f.name.toLowerCase().includes(query) || (f.barcode || '').includes(query)) : foods;
+  filtered.sort((a,b) => a.name.localeCompare(b.name));
+
+  const list = document.getElementById('food-db-list');
+  const empty = document.getElementById('food-db-empty');
+
+  if (filtered.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+
+  empty.style.display = 'none';
+  list.innerHTML = filtered.map(f => `<div class="food-entry">
+    <div class="info">
+      <div class="name">${esc(f.name)}</div>
+      <div class="meta">Per 100g: ${f.caloriesPer100} cal · P${f.proteinPer100} F${f.fatPer100} C${f.carbsPer100} Fb${f.fiberPer100}${f.barcode ? ' · 📦 ' + f.barcode : ''}</div>
+    </div>
+    <div class="actions">
+      <button class="small secondary" onclick="editFood('${f.id}')">✏️</button>
+      <button class="small danger" onclick="deleteFood('${f.id}')">✕</button>
+    </div>
+  </div>`).join('');
+}
+
+function showAddFoodModal(barcode) {
+  showModal(`
+    <h2>${barcode ? 'New Food (Scanned)' : 'New Food'}</h2>
+    <div class="form-group"><label>Name</label><input id="nf-name" placeholder="e.g. Chicken Breast"></div>
+    <div class="form-group"><label>Barcode (optional)</label><input id="nf-barcode" value="${barcode || ''}" placeholder="e.g. 012345678905"></div>
+    <p class="section-title">Macros per 100g</p>
+    <div class="form-row">
+      <div class="form-group"><label>Calories</label><input type="number" id="nf-cal" step="0.1" placeholder="0"></div>
+      <div class="form-group"><label>Protein (g)</label><input type="number" id="nf-pro" step="0.1" placeholder="0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Fat (g)</label><input type="number" id="nf-fat" step="0.1" placeholder="0"></div>
+      <div class="form-group"><label>Carbs (g)</label><input type="number" id="nf-carb" step="0.1" placeholder="0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Fiber (g)</label><input type="number" id="nf-fib" step="0.1" placeholder="0"></div>
+      <div class="form-group"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="secondary" onclick="closeModal()">Cancel</button>
+      <button onclick="saveNewFood()">Save Food</button>
+    </div>
+  `);
+  setTimeout(() => document.getElementById('nf-name')?.focus(), 100);
+}
+
+async function saveNewFood() {
+  const name = document.getElementById('nf-name').value.trim();
+  if (!name) { toast('Enter a food name'); return; }
+
+  const food = {
+    id: uid(),
+    name,
+    barcode: document.getElementById('nf-barcode').value.trim(),
+    caloriesPer100: parseFloat(document.getElementById('nf-cal').value) || 0,
+    proteinPer100: parseFloat(document.getElementById('nf-pro').value) || 0,
+    fatPer100: parseFloat(document.getElementById('nf-fat').value) || 0,
+    carbsPer100: parseFloat(document.getElementById('nf-carb').value) || 0,
+    fiberPer100: parseFloat(document.getElementById('nf-fib').value) || 0,
+  };
+
+  await dbPut('foods', food);
+  closeModal();
+  renderFoodDatabase();
+  toast(`${name} saved!`);
+}
+
+async function editFood(id) {
+  const foods = await dbGetAll('foods');
+  const f = foods.find(x => x.id === id);
+  if (!f) return;
+
+  showModal(`
+    <h2>Edit Food</h2>
+    <div class="form-group"><label>Name</label><input id="ef-name" value="${esc(f.name)}"></div>
+    <div class="form-group"><label>Barcode</label><input id="ef-barcode" value="${esc(f.barcode || '')}"></div>
+    <p class="section-title">Macros per 100g</p>
+    <div class="form-row">
+      <div class="form-group"><label>Calories</label><input type="number" id="ef-cal" step="0.1" value="${f.caloriesPer100}"></div>
+      <div class="form-group"><label>Protein (g)</label><input type="number" id="ef-pro" step="0.1" value="${f.proteinPer100}"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Fat (g)</label><input type="number" id="ef-fat" step="0.1" value="${f.fatPer100}"></div>
+      <div class="form-group"><label>Carbs (g)</label><input type="number" id="ef-carb" step="0.1" value="${f.carbsPer100}"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Fiber (g)</label><input type="number" id="ef-fib" step="0.1" value="${f.fiberPer100}"></div>
+      <div class="form-group"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="secondary" onclick="closeModal()">Cancel</button>
+      <button onclick="updateFood('${id}')">Save</button>
+    </div>
+  `);
+}
+
+async function updateFood(id) {
+  const name = document.getElementById('ef-name').value.trim();
+  if (!name) { toast('Enter a food name'); return; }
+
+  const food = {
+    id,
+    name,
+    barcode: document.getElementById('ef-barcode').value.trim(),
+    caloriesPer100: parseFloat(document.getElementById('ef-cal').value) || 0,
+    proteinPer100: parseFloat(document.getElementById('ef-pro').value) || 0,
+    fatPer100: parseFloat(document.getElementById('ef-fat').value) || 0,
+    carbsPer100: parseFloat(document.getElementById('ef-carb').value) || 0,
+    fiberPer100: parseFloat(document.getElementById('ef-fib').value) || 0,
+  };
+
+  await dbPut('foods', food);
+  closeModal();
+  renderFoodDatabase();
+  toast(`${name} updated!`);
+}
+
+async function deleteFood(id) {
+  if (!confirm('Delete this food from your database?')) return;
+  await dbDelete('foods', id);
+  renderFoodDatabase();
+  toast('Food deleted');
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// BARCODE SCANNER
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+let html5QrCode = null;
+
+function startScanForLog() {
+  scanCallback = async (barcode) => {
+    const matches = await dbGetByIndex('foods', 'barcode', barcode);
+    if (matches.length > 0) {
+      selectFoodForLog(matches[0].id);
+    } else {
+      toast('Barcode not found in database');
+      showAddFoodModal(barcode);
+    }
+  };
+  openScanner();
+}
+
+function startScanForNew() {
+  scanCallback = (barcode) => {
+    showAddFoodModal(barcode);
+  };
+  openScanner();
+}
+
+function openScanner() {
+  showModal(`
+    <h2>Scan Barcode</h2>
+    <div id="scanner-reader" style="width:100%"></div>
+    <div class="modal-actions" style="margin-top:12px;">
+      <button class="secondary" onclick="stopScanner();closeModal();">Cancel</button>
+    </div>
+  `);
+
+  setTimeout(() => {
+    html5QrCode = new Html5Qrcode("scanner-reader");
+    html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 150 }, formatsToSupport: [
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+      ]},
+      (decodedText) => {
+        stopScanner();
+        closeModal();
+        if (scanCallback) scanCallback(decodedText);
+      },
+      () => {}
+    ).catch(err => {
+      console.error('Scanner error:', err);
+      closeModal();
+      toast('Camera access denied or not available');
+    });
+  }, 300);
+}
+
+function stopScanner() {
+  if (html5QrCode) {
+    html5QrCode.stop().catch(() => {});
+    html5QrCode.clear();
+    html5QrCode = null;
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// WEIGHT
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+async function renderWeightTab() {
+  document.getElementById('weight-date').value = todayStr();
+  const entries = await dbGetAll('weight');
+  entries.sort((a,b) => a.date.localeCompare(b.date));
+
+  const list = document.getElementById('weight-log-list');
+  const empty = document.getElementById('weight-log-empty');
+
+  if (entries.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+  } else {
+    empty.style.display = 'none';
+    list.innerHTML = entries.slice().reverse().map(e => `<div class="weight-entry">
+      <span>${formatDate(e.date)}</span>
+      <span style="font-weight:600">${e.weight} lbs</span>
+      <button class="small danger" onclick="deleteWeight('${e.date}')">✕</button>
+    </div>`).join('');
+  }
+
+  renderWeightChart(entries);
+}
+
+async function logWeight() {
+  const date = document.getElementById('weight-date').value;
+  const weight = parseFloat(document.getElementById('weight-value').value);
+  if (!date || isNaN(weight)) { toast('Enter a valid date and weight'); return; }
+
+  await dbPut('weight', { date, weight });
+  document.getElementById('weight-value').value = '';
+  renderWeightTab();
+  toast('Weight logged!');
+}
+
+async function deleteWeight(date) {
+  await dbDelete('weight', date);
+  renderWeightTab();
+  toast('Weight entry deleted');
+}
+
+function renderWeightChart(entries) {
+  const canvas = document.getElementById('weight-chart');
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * 2;
+  canvas.height = rect.height * 2;
+  ctx.scale(2, 2);
+  const W = rect.width, H = rect.height;
+
+  ctx.clearRect(0, 0, W, H);
+
+  if (entries.length < 2) {
+    ctx.fillStyle = '#666';
+    ctx.font = '13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Log at least 2 weights to see a chart', W/2, H/2);
+    return;
+  }
+
+  const weights = entries.map(e => e.weight);
+  const minW = Math.min(...weights) - 2;
+  const maxW = Math.max(...weights) + 2;
+  const pad = { top: 20, right: 16, bottom: 30, left: 44 };
+  const chartW = W - pad.left - pad.right;
+  const chartH = H - pad.top - pad.bottom;
+
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 0.5;
+  const steps = 4;
+  for (let i = 0; i <= steps; i++) {
+    const y = pad.top + (chartH / steps) * i;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+    const val = maxW - ((maxW - minW) / steps) * i;
+    ctx.fillStyle = '#666'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(val.toFixed(1), pad.left - 6, y + 4);
+  }
+
+  ctx.fillStyle = '#666'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  const labelInterval = Math.max(1, Math.floor(entries.length / 5));
+  entries.forEach((e, i) => {
+    if (i % labelInterval === 0 || i === entries.length - 1) {
+      const x = pad.left + (i / (entries.length - 1)) * chartW;
+      ctx.fillText(e.date.slice(5), x, H - 8);
+    }
+  });
+
+  ctx.strokeStyle = '#4fc3f7';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  entries.forEach((e, i) => {
+    const x = pad.left + (i / (entries.length - 1)) * chartW;
+    const y = pad.top + (1 - (e.weight - minW) / (maxW - minW)) * chartH;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  entries.forEach((e, i) => {
+    const x = pad.left + (i / (entries.length - 1)) * chartW;
+    const y = pad.top + (1 - (e.weight - minW) / (maxW - minW)) * chartH;
+    ctx.fillStyle = '#4fc3f7';
+    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// APPLE HEALTH SYNC (via iOS Shortcuts)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const SHORTCUT_NAME_MACROS = 'Log Macros';
+const SHORTCUT_NAME_WEIGHT = 'Log Weight';
+
+async function getDaysWithData() {
+  const logs = await dbGetAll('log');
+  const days = {};
+  logs.forEach(l => {
+    if (!days[l.date]) days[l.date] = { cal: 0, protein: 0, fat: 0, carbs: 0, fiber: 0, count: 0 };
+    days[l.date].cal += l.calories || 0;
+    days[l.date].protein += l.protein || 0;
+    days[l.date].fat += l.fat || 0;
+    days[l.date].carbs += l.carbs || 0;
+    days[l.date].fiber += l.fiber || 0;
+    days[l.date].count++;
+  });
+  return days;
+}
+
+async function renderSyncTab() {
+  const days = await getDaysWithData();
+  const syncStates = await dbGetAll('syncState');
+  const syncMap = {};
+  syncStates.forEach(s => { syncMap[s.date] = s; });
+
+  const weights = await dbGetAll('weight');
+  const weightMap = {};
+  weights.forEach(w => { weightMap[w.date] = w; });
+
+  const today = todayStr();
+  // Show past days with food data, plus any days (including today) with weight data
+  const allDates = new Set([
+    ...Object.keys(days).filter(d => d < today),
+    ...Object.keys(weightMap).filter(d => d <= today)
+  ]);
+  const sortedDays = Array.from(allDates).sort().reverse();
+
+  const list = document.getElementById('sync-list');
+  const empty = document.getElementById('sync-empty');
+
+  if (sortedDays.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+
+  empty.style.display = 'none';
+
+  list.innerHTML = sortedDays.map(date => {
+    const d = date < today ? days[date] : null;
+    const synced = syncMap[date];
+    const hasWeight = weightMap[date];
+    const macrosSynced = synced && synced.macrosSynced;
+    const weightSynced = synced && synced.weightSynced;
+
+    return `<div class="sync-day">
+      <div class="sync-info">
+        <div class="sync-date">${formatDate(date)}</div>
+        <div class="sync-macros">
+          ${d ? `${Math.round(d.cal)} cal · P${Math.round(d.protein)} F${Math.round(d.fat)} C${Math.round(d.carbs)} Fb${Math.round(d.fiber)} (${d.count} item${d.count !== 1 ? 's' : ''})` : ''}
+          ${d && hasWeight ? ' · ' : ''}
+          ${hasWeight ? `⚖️ ${hasWeight.weight} lbs` : ''}
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+        ${d ? (macrosSynced
+          ? '<span class="sync-badge done">✓ Macros</span>'
+          : `<button class="small" onclick="syncDay('${date}')">Sync Macros</button>`) : ''}
+        ${hasWeight ? (weightSynced
+          ? '<span class="sync-badge done">✓ Weight</span>'
+          : `<button class="small secondary" onclick="syncWeightDay('${date}')">Sync Weight</button>`) : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  // Show "Sync All" button if there are multiple unsynced macro days
+  const unsyncedDays = sortedDays.filter(d => d < today && days[d] && (!syncMap[d] || !syncMap[d].macrosSynced));
+  if (unsyncedDays.length > 1) {
+    list.innerHTML = `<div style="margin-bottom:12px;">
+      <button onclick="syncAllDays()" style="width:100%;">⬆️ Sync All Unsynced Macro Days (${unsyncedDays.length})</button>
+    </div>` + list.innerHTML;
+  }
+}
+
+async function syncDay(date) {
+  const days = await getDaysWithData();
+  const d = days[date];
+  if (!d) { toast('No macro data for this day'); return; }
+
+  const macroData = JSON.stringify({
+    date: date,
+    calories: Math.round(d.cal * 10) / 10,
+    protein: Math.round(d.protein * 10) / 10,
+    fat: Math.round(d.fat * 10) / 10,
+    carbs: Math.round(d.carbs * 10) / 10,
+    fiber: Math.round(d.fiber * 10) / 10,
+  });
+
+  const shortcutUrl = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME_MACROS)}&input=text&text=${encodeURIComponent(macroData)}`;
+
+  const existing = await dbGet('syncState', date) || { date, weightSynced: false };
+  existing.macrosSynced = true;
+  existing.macrosSyncedAt = new Date().toISOString();
+  existing.syncedData = d;
+  await dbPut('syncState', existing);
+
+  window.location.href = shortcutUrl;
+  setTimeout(() => renderSyncTab(), 1500);
+  toast('Syncing macros to Apple Health…');
+}
+
+async function syncWeightDay(date) {
+  const weightEntry = await dbGet('weight', date);
+  if (!weightEntry) { toast('No weight entry for this day'); return; }
+
+  const weightData = JSON.stringify({
+    date: date,
+    weight: weightEntry.weight,
+  });
+  const weightUrl = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME_WEIGHT)}&input=text&text=${encodeURIComponent(weightData)}`;
+
+  const existing = await dbGet('syncState', date) || { date, macrosSynced: false };
+  existing.weightSynced = true;
+  existing.weightSyncedAt = new Date().toISOString();
+  await dbPut('syncState', existing);
+
+  window.location.href = weightUrl;
+  setTimeout(() => renderSyncTab(), 1500);
+  toast('Syncing weight to Apple Health…');
+}
+
+async function syncAllDays() {
+  const days = await getDaysWithData();
+  const syncStates = await dbGetAll('syncState');
+  const syncMap = {};
+  syncStates.forEach(s => { syncMap[s.date] = s; });
+
+  const today = todayStr();
+  const unsyncedDays = Object.keys(days)
+    .filter(d => d < today && (!syncMap[d] || !syncMap[d].macrosSynced))
+    .sort();
+
+  if (unsyncedDays.length === 0) { toast('All days already synced'); return; }
+
+  const allData = unsyncedDays.map(date => {
+    const d = days[date];
+    return {
+      date,
+      calories: Math.round(d.cal * 10) / 10,
+      protein: Math.round(d.protein * 10) / 10,
+      fat: Math.round(d.fat * 10) / 10,
+      carbs: Math.round(d.carbs * 10) / 10,
+      fiber: Math.round(d.fiber * 10) / 10,
+    };
+  });
+
+  const shortcutUrl = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME_MACROS)}&input=text&text=${encodeURIComponent(JSON.stringify(allData))}`;
+
+  for (const date of unsyncedDays) {
+    const existing = await dbGet('syncState', date) || { date, weightSynced: false };
+    existing.macrosSynced = true;
+    existing.macrosSyncedAt = new Date().toISOString();
+    existing.syncedData = days[date];
+    await dbPut('syncState', existing);
+  }
+
+  window.location.href = shortcutUrl;
+  setTimeout(() => renderSyncTab(), 1500);
+  toast(`Syncing ${unsyncedDays.length} days to Apple Health…`);
+}
+
+function showSetupInstructions() {
+  showModal(`
+    <h2>iOS Shortcut Setup</h2>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Create these two Shortcuts in the iOS Shortcuts app:</p>
+
+    <div class="card" style="margin-bottom:12px;">
+      <h3 style="margin-bottom:8px;">1. "Log Macros" Shortcut</h3>
+      <ol style="font-size:13px;color:var(--text2);padding-left:20px;line-height:1.6;">
+        <li>Open <b>Shortcuts</b> app → tap <b>+</b></li>
+        <li>Name it exactly: <b>Log Macros</b></li>
+        <li>Add action: <b>Get Dictionary from Input</b> (use Shortcut Input)</li>
+        <li>If input is a list (array), add <b>Repeat with Each</b> around the steps below</li>
+        <li>Add <b>Get Dictionary Value</b> for "calories", "protein", "fat", "carbs", "fiber", "date"</li>
+        <li>For each nutrient, add <b>Log Health Sample</b>:
+          <ul style="margin-top:4px;">
+            <li>Calories → Type: <b>Dietary Energy Consumed</b>, value in kcal</li>
+            <li>Protein → Type: <b>Protein</b>, value in g</li>
+            <li>Fat → Type: <b>Total Fat</b>, value in g</li>
+            <li>Carbs → Type: <b>Carbohydrates</b>, value in g</li>
+            <li>Fiber → Type: <b>Fiber</b>, value in g</li>
+          </ul>
+        </li>
+        <li>Set the <b>Date</b> for each sample to the "date" value from the dictionary</li>
+      </ol>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <h3 style="margin-bottom:8px;">2. "Log Weight" Shortcut</h3>
+      <ol style="font-size:13px;color:var(--text2);padding-left:20px;line-height:1.6;">
+        <li>Open <b>Shortcuts</b> app → tap <b>+</b></li>
+        <li>Name it exactly: <b>Log Weight</b></li>
+        <li>Add: <b>Get Dictionary from Input</b></li>
+        <li>Get "weight" and "date" values</li>
+        <li>Add <b>Log Health Sample</b>:
+          <ul><li>Type: <b>Body Mass</b>, value in lbs</li></ul>
+        </li>
+        <li>Set the <b>Date</b> to the "date" value</li>
+      </ol>
+    </div>
+
+    <div style="font-size:12px;color:var(--text2);padding:8px;background:var(--surface2);border-radius:8px;">
+      <b>💡 Tip:</b> The app sends JSON like:<br>
+      <code style="font-size:11px;">{"date":"2024-11-27","calories":2100,"protein":150,"fat":70,"carbs":200,"fiber":25}</code>
+    </div>
+
+    <div class="modal-actions">
+      <button onclick="closeModal()">Got it</button>
+    </div>
+  `);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// IMPORT / EXPORT
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+async function exportData() {
+  const data = {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    foods: await dbGetAll('foods'),
+    log: await dbGetAll('log'),
+    weight: await dbGetAll('weight'),
+    syncState: await dbGetAll('syncState'),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `macro-tracker-backup-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('Data exported!');
+}
+
+async function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+
+    if (!data.foods || !data.log || !data.weight) {
+      toast('Invalid backup file');
+      return;
+    }
+
+    const merge = confirm('Merge with existing data? (Cancel to replace all data)');
+
+    if (!merge) {
+      await dbClearStore('foods');
+      await dbClearStore('log');
+      await dbClearStore('weight');
+      await dbClearStore('syncState');
+    }
+
+    for (const f of data.foods) await dbPut('foods', f);
+    for (const l of data.log) await dbPut('log', l);
+    for (const w of data.weight) await dbPut('weight', w);
+    if (data.syncState) {
+      for (const s of data.syncState) await dbPut('syncState', s);
+    }
+
+    renderFoodLog();
+    toast('Data imported!');
+  } catch (e) {
+    toast('Error importing file');
+    console.error(e);
+  }
+
+  event.target.value = '';
+}
+
+async function clearAllData() {
+  if (!confirm('Delete ALL data? This cannot be undone!')) return;
+  if (!confirm('Are you absolutely sure?')) return;
+
+  await dbClearStore('foods');
+  await dbClearStore('log');
+  await dbClearStore('weight');
+  await dbClearStore('syncState');
+
+  renderFoodLog();
+  toast('All data cleared');
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// MODALS & TOAST
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function showModal(html) {
+  const container = document.getElementById('modal-container');
+  container.innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`;
+}
+
+function closeModal() {
+  stopScanner();
+  document.getElementById('modal-container').innerHTML = '';
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// PWA SERVICE WORKER
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW registration failed:', err));
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// INIT
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+openDB().then(() => {
+  renderFoodLog();
+}).catch(err => {
+  console.error('DB Error:', err);
+  toast('Error opening database');
+});
+</script>
+</body>
+</html>
