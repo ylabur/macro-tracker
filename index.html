@@ -19,8 +19,9 @@
   --danger: #ef5350; --border: #333; --radius: 10px;
   --protein: #4fc3f7; --fat: #ffb74d; --carbs: #81c784; --fiber: #ce93d8; --cal: #fff;
 }
-html { height: 100%; height: -webkit-fill-available; background: var(--bg); }
-body { height: 100%; min-height: 100dvh; min-height: -webkit-fill-available; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; display: flex; flex-direction: column; overflow: hidden; }
+html { height: 100%; background: var(--bg); overflow: hidden; }
+/* App shell: fixed to the top, height set from JS (--app-h) so iOS standalone viewport bugs can't leave a gap */
+body { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100%); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; display: flex; flex-direction: column; overflow: hidden; }
 a { color: var(--accent); }
 input, select, button, textarea { font: inherit; color: var(--text); border: 1px solid var(--border); background: var(--surface2); border-radius: var(--radius); padding: 10px 12px; outline: none; }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
@@ -34,8 +35,9 @@ button.success { background: var(--accent2); color: #000; }
 /* ── Layout ── */
 .app-header { background: var(--surface); padding: calc(14px + env(safe-area-inset-top)) 16px 14px; text-align: center; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .app-header h1 { font-size: 18px; font-weight: 700; }
-.tab-content { flex: 1; overflow-y: auto; padding: 16px; padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
-.tab-nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); z-index: 100; }
+.tab-content { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 16px 16px 24px; }
+/* Nav is a normal flex child pinned to the bottom of the shell (not position:fixed) */
+.tab-nav { flex-shrink: 0; display: flex; background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); z-index: 100; }
 .tab-nav button { flex: 1; background: transparent; color: var(--text2); border: none; border-radius: 0; padding: 10px 0 8px; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .tab-nav button.active { color: var(--accent); }
 .tab-nav button svg { width: 22px; height: 22px; }
@@ -79,7 +81,10 @@ button.success { background: var(--accent2); color: #000; }
 .date-nav .date-label { font-weight: 600; font-size: 15px; min-width: 140px; text-align: center; }
 
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.7); z-index: 200; display: flex; align-items: flex-end; justify-content: center; }
-.modal { background: var(--surface); border-radius: 16px 16px 0 0; padding: 20px; width: 100%; max-width: 500px; max-height: 85vh; overflow-y: auto; }
+.modal { background: var(--surface); border-radius: 16px 16px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); width: 100%; max-width: 500px; max-height: 85%; overflow-y: auto; }
+#scanner-reader { width: 100%; min-height: 220px; background: #000; border-radius: var(--radius); overflow: hidden; }
+#scanner-reader video { width: 100% !important; display: block; }
+.scan-status { font-size: 12px; color: var(--text2); margin-top: 8px; text-align: center; min-height: 16px; }
 .modal h2 { font-size: 17px; margin-bottom: 16px; }
 .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
 .modal-actions button { flex: 1; }
@@ -196,6 +201,7 @@ button.success { background: var(--accent2); color: #000; }
   <div class="card">
     <h3 style="margin-bottom:8px;">About</h3>
     <p style="font-size:13px;color:var(--text2);">Macro Tracker — a simple, offline-first nutrition tracker. All data is stored locally in your browser. Syncs to Apple Health via iOS Shortcuts.</p>
+    <p id="diag" style="font-size:11px;color:var(--text2);margin-top:8px;font-family:ui-monospace,monospace;word-break:break-all;"></p>
   </div>
 </div>
 
@@ -575,7 +581,7 @@ function showAddFoodModal(barcode) {
   showModal(`
     <h2>${barcode ? 'New Food (Scanned)' : 'New Food'}</h2>
     <div class="form-group"><label>Name</label><input id="nf-name" placeholder="e.g. Chicken Breast"></div>
-    <div class="form-group"><label>Barcode (optional)</label><input type="text" inputmode="numeric" id="nf-barcode" value="${barcode || ''}" placeholder="e.g. 012345678905"></div>
+    <div class="form-group"><label>Barcode (optional)</label><input type="text" inputmode="numeric" id="nf-barcode" value="${esc(barcode || '')}" placeholder="e.g. 012345678905"></div>
     <p class="section-title">Macros per 100g</p>
     <div class="form-row">
       <div class="form-group"><label>Calories</label><input type="number" inputmode="decimal" id="nf-cal" step="0.1" placeholder="0"></div>
@@ -679,12 +685,53 @@ async function deleteFood(id) {
 // BARCODE SCANNER
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 let html5QrCode = null;
+let scanSession = 0;
+
+function scannerLibReady() { return typeof Html5Qrcode !== 'undefined'; }
+
+function scannerConfig() {
+  const F = Html5QrcodeSupportedFormats;
+  return {
+    formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39],
+    useBarCodeDetectorIfSupported: true,
+    experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+    verbose: false,
+  };
+}
+
+// Reject misreads: validate the check digit of numeric EAN/UPC codes
+function isValidGtin(code) {
+  if (!/^\d+$/.test(code)) return true;
+  if (![8, 12, 13, 14].includes(code.length)) return true;
+  const digits = code.split('').map(Number);
+  const check = digits.pop();
+  let sum = 0;
+  digits.reverse().forEach((d, i) => { sum += d * (i % 2 === 0 ? 3 : 1); });
+  return (10 - (sum % 10)) % 10 === check;
+}
+
+// UPC-A (12 digits) and EAN-13 with a leading 0 are the same product
+function barcodeVariants(code) {
+  code = String(code || '').trim();
+  const v = new Set([code]);
+  if (/^\d{12}$/.test(code)) v.add('0' + code);
+  if (/^0\d{12}$/.test(code)) v.add(code.slice(1));
+  return [...v];
+}
+
+async function findFoodByBarcode(code) {
+  for (const v of barcodeVariants(code)) {
+    const m = await dbGetByIndex('foods', 'barcode', v);
+    if (m.length) return m[0];
+  }
+  return null;
+}
 
 function startScanForLog() {
   scanCallback = async (barcode) => {
-    const matches = await dbGetByIndex('foods', 'barcode', barcode);
-    if (matches.length > 0) {
-      selectFoodForLog(matches[0].id);
+    const food = await findFoodByBarcode(barcode);
+    if (food) {
+      selectFoodForLog(food.id);
     } else {
       toast('Barcode not found in database');
       showAddFoodModal(barcode);
@@ -694,53 +741,162 @@ function startScanForLog() {
 }
 
 function startScanForNew() {
-  scanCallback = (barcode) => {
+  scanCallback = async (barcode) => {
+    const food = await findFoodByBarcode(barcode);
+    if (food) { toast(`Already saved as "${food.name}"`); editFood(food.id); return; }
     showAddFoodModal(barcode);
   };
   openScanner();
 }
 
+function setScanStatus(msg) {
+  const el = document.getElementById('scan-status');
+  if (el) el.textContent = msg;
+}
+
 function openScanner() {
   showModal(`
     <h2>Scan Barcode</h2>
-    <div id="scanner-reader" style="width:100%"></div>
-    <div class="modal-actions" style="margin-top:12px;">
-      <button class="secondary" onclick="stopScanner();closeModal();">Cancel</button>
+    <div id="scanner-reader"></div>
+    <p class="scan-status" id="scan-status">Starting camera…</p>
+    <button class="secondary" style="width:100%;margin-top:8px;" onclick="stopScanner(); document.getElementById('scan-photo-input').click();">📸 Take a photo instead</button>
+    <input type="file" id="scan-photo-input" accept="image/*" capture="environment" style="display:none" onchange="scanFromPhoto(event)">
+    <div id="scan-file-reader" style="position:absolute;left:-9999px;top:0;width:300px;height:300px;"></div>
+    <div class="form-row" style="margin-top:12px;align-items:flex-end;">
+      <div class="form-group" style="margin-bottom:0;"><label>Or type the barcode</label><input type="text" inputmode="numeric" id="manual-barcode" placeholder="e.g. 4901234567894"></div>
+      <button style="flex:0 0 auto;" onclick="submitManualBarcode()">Use</button>
     </div>
+    <div class="modal-actions"><button class="secondary" onclick="closeModal()">Cancel</button></div>
   `);
+  if (!scannerLibReady()) {
+    setScanStatus('Scanner library failed to load (offline on first launch?). Type the barcode instead.');
+    return;
+  }
+  const session = ++scanSession;
+  setTimeout(() => startLiveScanner(session), 150);
+}
 
-  setTimeout(() => {
-    html5QrCode = new Html5Qrcode("scanner-reader");
-    html5QrCode.start(
-      { facingMode: "environment" },
-      { fps: 10, qrbox: { width: 250, height: 150 }, formatsToSupport: [
-        Html5QrcodeSupportedFormats.EAN_13,
-        Html5QrcodeSupportedFormats.EAN_8,
-        Html5QrcodeSupportedFormats.UPC_A,
-        Html5QrcodeSupportedFormats.UPC_E,
-        Html5QrcodeSupportedFormats.CODE_128,
-        Html5QrcodeSupportedFormats.CODE_39,
-      ]},
-      (decodedText) => {
-        stopScanner();
-        closeModal();
-        if (scanCallback) scanCallback(decodedText);
+async function startLiveScanner(session) {
+  if (session !== scanSession || !document.getElementById('scanner-reader')) return;
+  let scanner;
+  try {
+    scanner = new Html5Qrcode('scanner-reader', scannerConfig());
+  } catch (e) {
+    console.error(e);
+    setScanStatus('Could not start scanner. Take a photo or type the barcode.');
+    return;
+  }
+  html5QrCode = scanner;
+  let lastCode = null, hits = 0;
+  try {
+    await scanner.start(
+      { facingMode: 'environment' },
+      {
+        fps: 15,
+        disableFlip: true,
+        // Wide, short box suits 1D barcodes
+        qrbox: (w, h) => ({
+          width: Math.max(50, Math.floor(w * 0.9)),
+          height: Math.max(50, Math.floor(Math.min(h * 0.6, w * 0.45))),
+        }),
+        videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+      },
+      (text) => {
+        if (session !== scanSession) return;
+        text = String(text).trim();
+        if (!isValidGtin(text)) return;
+        // Require two matching reads to avoid misreads
+        if (text === lastCode) hits++; else { lastCode = text; hits = 1; }
+        if (hits >= 2) handleScanned(text);
       },
       () => {}
-    ).catch(err => {
-      console.error('Scanner error:', err);
-      closeModal();
-      toast('Camera access denied or not available');
-    });
-  }, 300);
+    );
+  } catch (err) {
+    console.error('Scanner start error:', err);
+    if (html5QrCode === scanner) html5QrCode = null;
+    if (session === scanSession) {
+      const name = (err && (err.name || err.message)) || String(err);
+      setScanStatus(`Camera unavailable (${name}). Allow camera access in Settings › Safari › Camera, or take a photo / type the barcode.`);
+    }
+    return;
+  }
+  if (session !== scanSession) { stopScannerInstance(scanner); return; }
+  setScanStatus('Fill the box with the barcode. Hold ~15–20 cm away so it stays in focus.');
+  // A bit of zoom lets you hold the phone far enough away to focus while the barcode still fills the frame
+  try {
+    const caps = scanner.getRunningTrackCapabilities();
+    if (caps && caps.zoom && caps.zoom.max >= 1.5) {
+      await scanner.applyVideoConstraints({ advanced: [{ zoom: Math.min(2, caps.zoom.max) }] });
+    }
+  } catch (e) { /* zoom unsupported: fine */ }
+}
+
+function handleScanned(code) {
+  const cb = scanCallback;
+  closeModal();
+  if (cb) cb(String(code).trim());
+}
+
+function submitManualBarcode() {
+  const v = (document.getElementById('manual-barcode').value || '').trim();
+  if (!v) { toast('Enter a barcode'); return; }
+  handleScanned(v);
+}
+
+function downscaleImage(file, maxDim) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      if (scale === 1) { URL.revokeObjectURL(url); resolve(file); return; }
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * scale);
+      c.height = Math.round(img.naturalHeight * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => resolve(b ? new File([b], 'scan.jpg', { type: 'image/jpeg' }) : file), 'image/jpeg', 0.92);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+async function scanFromPhoto(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (!scannerLibReady()) { toast('Scanner library not loaded'); return; }
+  setScanStatus('Reading photo…');
+  await stopScanner();
+  let reader;
+  try {
+    const small = await downscaleImage(file, 1600);
+    reader = new Html5Qrcode('scan-file-reader', scannerConfig());
+    const text = await reader.scanFile(small, false);
+    try { reader.clear(); } catch (e) {}
+    handleScanned(text);
+  } catch (e) {
+    console.error('Photo scan error:', e);
+    if (reader) { try { reader.clear(); } catch (_) {} }
+    setScanStatus('No barcode found in that photo. Get closer so it fills the frame and is sharp, or type it.');
+  }
+}
+
+async function stopScannerInstance(s) {
+  if (!s) return;
+  try {
+    const st = s.getState(); // 2 = SCANNING, 3 = PAUSED
+    if (st === 2 || st === 3) await s.stop();
+  } catch (e) { /* already stopped */ }
+  try { s.clear(); } catch (e) { /* element may be gone */ }
 }
 
 function stopScanner() {
-  if (html5QrCode) {
-    html5QrCode.stop().catch(() => {});
-    html5QrCode.clear();
-    html5QrCode = null;
-  }
+  scanSession++; // invalidates any pending start / in-flight callbacks
+  const s = html5QrCode;
+  html5QrCode = null;
+  return stopScannerInstance(s);
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -797,7 +953,7 @@ async function renderSyncTab() {
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
         ${macrosSynced
-          ? '<span class="sync-badge done">✓ Synced</span>'
+          ? `<span class="sync-badge done" style="cursor:pointer;" onclick="unmarkSynced('${date}')">✓ Synced</span>`
           : `<button class="small" onclick="syncDay('${date}')">Sync</button>`}
       </div>
     </div>`;
@@ -811,31 +967,40 @@ async function renderSyncTab() {
   }
 }
 
-async function syncDay(date) {
-  const days = await getDaysWithData();
-  const d = days[date];
-  if (!d) { toast('No macro data for this day'); return; }
-
-  const macroData = JSON.stringify({
-    date: date,
+// Payload is ALWAYS {"days":[...]} so the Shortcut has a single code path.
+// Date is sent at local noon ("YYYY-MM-DD 12:00") so timezone parsing can never shift it to another day.
+function dayPayload(date, d) {
+  return {
+    date: date + ' 12:00',
     calories: Math.round(d.cal * 10) / 10,
     protein: Math.round(d.protein * 10) / 10,
     fat: Math.round(d.fat * 10) / 10,
     carbs: Math.round(d.carbs * 10) / 10,
     fiber: Math.round(d.fiber * 10) / 10,
-  });
+  };
+}
 
-  const shortcutUrl = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME_MACROS)}&input=text&text=${encodeURIComponent(macroData)}`;
+async function sendDaysToShortcut(dates, days) {
+  const payload = JSON.stringify({ days: dates.map(dt => dayPayload(dt, days[dt])) });
+  const url = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME_MACROS)}&input=text&text=${encodeURIComponent(payload)}`;
 
-  const existing = await dbGet('syncState', date) || { date };
-  existing.macrosSynced = true;
-  existing.macrosSyncedAt = new Date().toISOString();
-  existing.syncedData = d;
-  await dbPut('syncState', existing);
+  for (const date of dates) {
+    const existing = await dbGet('syncState', date) || { date };
+    existing.macrosSynced = true;
+    existing.macrosSyncedAt = new Date().toISOString();
+    existing.syncedData = days[date];
+    await dbPut('syncState', existing);
+  }
 
-  window.location.href = shortcutUrl;
+  window.location.href = url;
   setTimeout(() => renderSyncTab(), 1500);
-  toast('Syncing macros to Apple Health…');
+}
+
+async function syncDay(date) {
+  const days = await getDaysWithData();
+  if (!days[date]) { toast('No macro data for this day'); return; }
+  await sendDaysToShortcut([date], days);
+  toast('Opening Shortcuts…');
 }
 
 async function syncAllDays() {
@@ -850,65 +1015,45 @@ async function syncAllDays() {
     .sort();
 
   if (unsyncedDays.length === 0) { toast('All days already synced'); return; }
+  await sendDaysToShortcut(unsyncedDays, days);
+  toast(`Opening Shortcuts for ${unsyncedDays.length} days…`);
+}
 
-  const allData = unsyncedDays.map(date => {
-    const d = days[date];
-    return {
-      date,
-      calories: Math.round(d.cal * 10) / 10,
-      protein: Math.round(d.protein * 10) / 10,
-      fat: Math.round(d.fat * 10) / 10,
-      carbs: Math.round(d.carbs * 10) / 10,
-      fiber: Math.round(d.fiber * 10) / 10,
-    };
-  });
-
-  const shortcutUrl = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME_MACROS)}&input=text&text=${encodeURIComponent(JSON.stringify(allData))}`;
-
-  for (const date of unsyncedDays) {
-    const existing = await dbGet('syncState', date) || { date };
-    existing.macrosSynced = true;
-    existing.macrosSyncedAt = new Date().toISOString();
-    existing.syncedData = days[date];
-    await dbPut('syncState', existing);
-  }
-
-  window.location.href = shortcutUrl;
-  setTimeout(() => renderSyncTab(), 1500);
-  toast(`Syncing ${unsyncedDays.length} days to Apple Health…`);
+async function unmarkSynced(date) {
+  if (!confirm(`Mark ${formatDate(date)} as NOT synced?\n\nOnly do this if the Shortcut failed and nothing was written to Apple Health. Otherwise syncing again will double count.`)) return;
+  await dbDelete('syncState', date);
+  renderSyncTab();
 }
 
 function showSetupInstructions() {
+  const step = (n, title, body) => `<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div style="flex:0 0 22px;height:22px;border-radius:11px;background:var(--surface3);font-size:12px;display:flex;align-items:center;justify-content:center;">${n}</div>
+      <div style="font-size:13px;line-height:1.5;"><b>${title}</b><div style="color:var(--text2);">${body}</div></div>
+    </div>`;
+  const nutrients = [
+    ['calories', 'Dietary Energy', 'kcal'],
+    ['protein', 'Protein', 'g'],
+    ['fat', 'Total Fat', 'g'],
+    ['carbs', 'Carbohydrates', 'g'],
+    ['fiber', 'Fiber', 'g'],
+  ];
+  let n = 5;
+  const nutrientSteps = nutrients.map(([key, type, unit]) =>
+    step(++n, 'Get Dictionary Value', `Get <b>Value</b> for <code>${key}</code> in <b>Repeat Item</b>`) +
+    step(++n, 'Log Health Sample', `Type <b>${type}</b> · Value <b>Dictionary Value</b> (from step ${n - 1}) · Unit <b>${unit}</b> · Date <b>Dates</b> (from step 5)`)
+  ).join('');
+
   showModal(`
-    <h2>iOS Shortcut Setup</h2>
-    <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Create this Shortcut in the iOS Shortcuts app:</p>
-
-    <div class="card" style="margin-bottom:12px;">
-      <h3 style="margin-bottom:8px;">"Log Macros" Shortcut</h3>
-      <ol style="font-size:13px;color:var(--text2);padding-left:20px;line-height:1.6;">
-        <li>Open <b>Shortcuts</b> app → tap <b>+</b></li>
-        <li>Name it exactly: <b>Log Macros</b></li>
-        <li>Add action: <b>Get Dictionary from Input</b> (use Shortcut Input)</li>
-        <li>If input is a list (array), add <b>Repeat with Each</b> around the steps below</li>
-        <li>Add <b>Get Dictionary Value</b> for "calories", "protein", "fat", "carbs", "fiber", "date"</li>
-        <li>For each nutrient, add <b>Log Health Sample</b>:
-          <ul style="margin-top:4px;">
-            <li>Calories → Type: <b>Dietary Energy Consumed</b>, value in kcal</li>
-            <li>Protein → Type: <b>Protein</b>, value in g</li>
-            <li>Fat → Type: <b>Total Fat</b>, value in g</li>
-            <li>Carbs → Type: <b>Carbohydrates</b>, value in g</li>
-            <li>Fiber → Type: <b>Fiber</b>, value in g</li>
-          </ul>
-        </li>
-        <li>Set the <b>Date</b> for each sample to the "date" value from the dictionary</li>
-      </ol>
-    </div>
-
-    <div style="font-size:12px;color:var(--text2);padding:8px;background:var(--surface2);border-radius:8px;">
-      <b>💡 Tip:</b> The app sends JSON like:<br>
-      <code style="font-size:11px;">{"date":"2024-11-27","calories":2100,"protein":150,"fat":70,"carbs":200,"fiber":25}</code>
-    </div>
-
+    <h2>"Log Macros" Shortcut</h2>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:8px;">In the Shortcuts app tap <b>+</b>, rename it to exactly <b>Log Macros</b>, then add these actions in order (search each name in the action search bar). Steps 4 to 15 must sit <b>inside</b> the Repeat block.</p>
+    ${step(1, 'Get Dictionary from Input', 'Input: <b>Shortcut Input</b>')}
+    ${step(2, 'Get Dictionary Value', 'Get <b>Value</b> for <code>days</code> in <b>Dictionary</b>')}
+    ${step(3, 'Repeat with Each', 'Repeat with each item in <b>Dictionary Value</b>')}
+    ${step(4, 'Get Dictionary Value', 'Get <b>Value</b> for <code>date</code> in <b>Repeat Item</b>')}
+    ${step(5, 'Get Dates from Input', 'Input: <b>Dictionary Value</b> (from step 4)')}
+    ${nutrientSteps}
+    ${step(16, 'End Repeat', 'Added automatically. Optional after it: <b>Show Notification</b> “Synced to Apple Health ✅”')}
+    <p style="font-size:12px;color:var(--text2);margin-top:10px;">Full guide with testing &amp; troubleshooting is in the project docs. The first run asks for Health permission: turn on all 5 categories.</p>
     <div class="modal-actions">
       <button onclick="closeModal()">Got it</button>
     </div>
@@ -1010,6 +1155,40 @@ function esc(s) {
   d.textContent = s || '';
   return d.innerHTML;
 }
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// iOS VIEWPORT HEIGHT FIX
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// In iOS standalone PWAs with a translucent status bar, 100%/100vh/innerHeight can come up
+// short by roughly the status-bar height, leaving a strip at the bottom. In standalone
+// portrait the app always owns the whole screen, so use screen.height when it's larger.
+const BUILD = 'v4';
+function isStandalone() {
+  return window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+}
+function setAppHeight() {
+  let h = window.innerHeight;
+  const portrait = window.matchMedia('(orientation: portrait)').matches;
+  if (isStandalone() && portrait && screen.height > h && screen.height - h < 150) h = screen.height;
+  document.documentElement.style.setProperty('--app-h', h + 'px');
+  updateDiag(h);
+}
+function updateDiag(h) {
+  const el = document.getElementById('diag');
+  if (!el) return;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);';
+  document.body.appendChild(probe);
+  const cs = getComputedStyle(probe);
+  const sat = cs.paddingTop, sab = cs.paddingBottom;
+  probe.remove();
+  el.textContent = `build ${BUILD} · standalone ${isStandalone()} · inner ${window.innerWidth}x${window.innerHeight} · screen ${screen.width}x${screen.height} · app-h ${h} · safe ${sat}/${sab}`;
+}
+setAppHeight();
+window.addEventListener('resize', setAppHeight);
+window.addEventListener('orientationchange', () => setTimeout(setAppHeight, 300));
+window.addEventListener('pageshow', setAppHeight);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(setAppHeight, 100); });
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // PWA SERVICE WORKER
